@@ -1,0 +1,32 @@
+book_id: book_001
+book_title: 示例小说
+characters:
+  - speaker_id: N001
+    name: 旁白
+    aliases: []
+    role_type: narration
+    description: 沉稳、自然、娓娓道来
+    engine: moss_tts
+    reference_audio: data/voices/N001_narrator.wav
+    reference_text: "夜幕降临，城市的霓虹灯依次亮起，街道逐渐安静下来。"
+    model_version: "MOSS-TTS-Local-1.7B"
+
+  - speaker_id: S001
+    name: 男主
+    aliases: ["陈默", "小陈"]
+    role_type: dialogue
+    description: 低沉、磁性、克制
+    engine: moss_ttsd
+    reference_audio: data/voices/S001_male_lead.wav
+    reference_text: "这件事到此为止，以后不要再提了。"
+    model_version: "MOSS-TTSD-v1.0-8B"
+
+  - speaker_id: S002
+    name: 女主
+    aliases: ["林晚", "晚晚"]
+    role_type: dialogue
+    description: 清晰、温柔、有韧性
+    engine: moss_ttsd
+    reference_audio: data/voices/S002_female_lead.wav
+    reference_text: "你以为我真的什么都不知道吗？"
+    model_version: "MOSS-TTSD-v1.0-8B"

@@ -1,0 +1,75 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local runtime state & databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+logs/
+*.log
+
+# Large assets: models, novels, voice references, generated audio
+models/
+checkpoints/
+third_party/
+data/books/*
+!data/books/.gitkeep
+data/voices/*
+!data/voices/.gitkeep
+data/outputs/*
+!data/outputs/.gitkeep
+*.wav
+*.mp3
+*.m4a
+*.m4b
+*.flac
+*.ogg
+*.opus
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.epub
+*.docx
