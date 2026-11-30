@@ -51,9 +51,9 @@ logs/
 *.log
 
 # Large assets: models, novels, voice references, generated audio
-models/
-checkpoints/
-third_party/
+/models/
+/checkpoints/
+/third_party/
 data/books/*
 !data/books/.gitkeep
 data/voices/*
