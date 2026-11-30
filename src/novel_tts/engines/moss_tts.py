@@ -100,20 +100,32 @@ class MossTTSEngine(BaseTTSEngine):
         input_ids = batch["input_ids"].to(self._device)
         attention_mask = batch["attention_mask"].to(self._device)
 
-        with torch.no_grad():
-            outputs = self._model.generate(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
-                max_new_tokens=2048,
-            )
-
-        decoded = list(self._processor.decode(outputs))
-        if not decoded or not decoded[0].audio_codes_list:
-            raise RuntimeError(f"MOSS-TTS 未生成有效音频: {segment.segment_id}")
-
-        audio = decoded[0].audio_codes_list[0].detach().cpu()
-        if audio.dim() == 1:
-            audio = audio.unsqueeze(0)
         sr = int(self._processor.model_config.sampling_rate)
-        torchaudio.save(str(output_path), audio, sr)
-        return int(audio.shape[-1] / sr * 1000)
+        # 动态限制 max_new_tokens，防止短句丢失 EOS 后无限生成杂音（约 12.5 tokens/s）
+        max_tokens = min(2048, max(120, len(segment.text) * 8))
+        max_allowed_ms = max(8000, len(segment.text) * 700)
+
+        for attempt in range(3):
+            with torch.no_grad():
+                outputs = self._model.generate(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    max_new_tokens=max_tokens,
+                )
+
+            decoded = list(self._processor.decode(outputs))
+            if not decoded or not decoded[0].audio_codes_list:
+                raise RuntimeError(f"MOSS-TTS 未生成有效音频: {segment.segment_id}")
+
+            audio = decoded[0].audio_codes_list[0].detach().cpu()
+            if audio.dim() == 1:
+                audio = audio.unsqueeze(0)
+            duration_ms = int(audio.shape[-1] / sr * 1000)
+            if duration_ms <= max_allowed_ms or attempt == 2:
+                if duration_ms > max_allowed_ms:
+                    raise RuntimeError(
+                        f"MOSS-TTS 生成时长异常 ({duration_ms}ms > {max_allowed_ms}ms): {segment.segment_id}"
+                    )
+                torchaudio.save(str(output_path), audio, sr)
+                return duration_ms
+        raise RuntimeError(f"MOSS-TTS 生成失败: {segment.segment_id}")
