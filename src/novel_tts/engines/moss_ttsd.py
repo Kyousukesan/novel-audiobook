@@ -66,8 +66,9 @@ class MossTTSDEngine(BaseTTSEngine):
             self.cfg.model_path,
             trust_remote_code=True,
         )
+        # audio_tokenizer 仅在编码参考音频与解码输出时使用，留在 CPU 可省下约 2-3GB 显存给 8B 主干与 KV Cache
         if hasattr(self._processor, "audio_tokenizer") and self._processor.audio_tokenizer is not None:
-            self._processor.audio_tokenizer = self._processor.audio_tokenizer.to(self._device)
+            self._processor.audio_tokenizer = self._processor.audio_tokenizer.to("cpu")
 
         model_kwargs: dict = {
             "trust_remote_code": True,
