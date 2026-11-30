@@ -10,8 +10,10 @@ echo "==> 1. 检查 GPU 与 FFmpeg"
 nvidia-smi
 command -v ffmpeg >/dev/null || { echo "请先安装 ffmpeg: sudo apt-get update && sudo apt-get install -y ffmpeg"; exit 1; }
 
-echo "==> 2. 创建 Python 虚拟环境并安装核心 + GPU 依赖"
-python3 -m venv .venv
+echo "==> 2. 创建 Python 3.12 虚拟环境并安装核心 + GPU 依赖"
+PYTHON_BIN=$(command -v python3.12 || command -v python3)
+echo "使用 Python: ${PYTHON_BIN} ($(${PYTHON_BIN} --version))"
+"${PYTHON_BIN}" -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -e ".[gpu,dev]"
