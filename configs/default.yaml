@@ -22,6 +22,10 @@ engines:
     device: "cuda"
     dtype: "bfloat16"
     max_chars_per_task: 600
+    audio_temperature: 0.85
+    audio_top_p: 0.90
+    audio_top_k: 60
+    audio_repetition_penalty: 1.0
 
   moss_ttsd:
     model_version: "MOSS-TTSD-v1.0"

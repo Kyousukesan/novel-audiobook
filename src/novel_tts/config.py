@@ -17,6 +17,10 @@ class MossTTSConfig(BaseModel):
     device: str = "cuda"
     dtype: str = "bfloat16"
     max_chars_per_task: int = 600
+    audio_temperature: float = 0.85
+    audio_top_p: float = 0.90
+    audio_top_k: int = 60
+    audio_repetition_penalty: float = 1.0
 
 
 class MossTTSDConfig(BaseModel):

@@ -111,6 +111,10 @@ class MossTTSEngine(BaseTTSEngine):
                     input_ids=input_ids,
                     attention_mask=attention_mask,
                     max_new_tokens=max_tokens,
+                    audio_temperature=self.cfg.audio_temperature,
+                    audio_top_p=self.cfg.audio_top_p,
+                    audio_top_k=self.cfg.audio_top_k,
+                    audio_repetition_penalty=self.cfg.audio_repetition_penalty,
                 )
 
             decoded = list(self._processor.decode(outputs))
