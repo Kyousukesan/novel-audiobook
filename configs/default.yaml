@@ -17,17 +17,17 @@ engines:
   max_batch_before_switch: 20
 
   moss_tts:
-    model_version: "MOSS-TTS-Local-1.7B"
-    model_path: "./models/MOSS-TTS-Local-1.7B"
+    model_version: "MOSS-TTS-Local-Transformer"
+    model_path: "./models/MOSS-TTS-Local-Transformer"
     device: "cuda"
     dtype: "bfloat16"
     max_chars_per_task: 600
 
   moss_ttsd:
-    model_version: "MOSS-TTSD-v1.0-8B"
-    backend: "sglang" # sglang | transformers
+    model_version: "MOSS-TTSD-v1.0"
+    backend: "transformers" # transformers | sglang
     sglang_url: "http://127.0.0.1:30000"
-    model_path: "./models/MOSS-TTSD-Fused"
+    model_path: "./models/MOSS-TTSD-v1.0"
     max_speakers_per_task: 5
     max_chars_per_task: 800
     mem_fraction_static: 0.80
