@@ -111,3 +111,13 @@ def test_sqlite_store_and_exclusive_dispatcher_mock(tmp_path: Path) -> None:
 
     # 幂等性校验：相同 input_hash 再次入队应跳过已完成片段
     assert store.enqueue_segments(segs) == 0
+
+
+def test_load_gpu_4080_config() -> None:
+    from novel_tts.config import load_config
+
+    cfg = load_config("configs/gpu_4080.yaml")
+    assert cfg.engines.exclusive_gpu is True
+    assert cfg.engines.moss_ttsd.quantization == "fp8"
+    assert cfg.engines.moss_ttsd.max_chars_per_task == 450
+    assert cfg.engines.moss_ttsd.mem_fraction_static == 0.78

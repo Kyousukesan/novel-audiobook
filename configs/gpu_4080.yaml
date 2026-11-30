@@ -1,0 +1,48 @@
+# RTX 4080 (16GB VRAM) + i5-13600K + 32GB RAM (Windows / WSL2) 专用配置
+project:
+  name: novel-audiobook
+  data_dir: ./data
+  db_path: ./data/novel_tts.db
+
+llm:
+  provider: openai_compatible
+  model: gpt-4o-mini
+  temperature: 0.2
+  max_chars_per_chunk: 2500
+
+engines:
+  mode: gpu
+  # 16GB 显存 + 32GB 内存下必须严格互斥加载，严禁双模型常驻
+  exclusive_gpu: true
+  max_batch_before_switch: 25
+
+  moss_tts:
+    model_version: "MOSS-TTS-Local-1.7B"
+    model_path: "./models/MOSS-TTS-Local-1.7B"
+    device: "cuda"
+    dtype: "bfloat16"
+    max_chars_per_task: 600
+
+  moss_ttsd:
+    model_version: "MOSS-TTSD-v1.0-8B"
+    # WSL2 优先尝试 sglang + fp8；若不支持或原生 Windows 则改为 transformers + int8/int4
+    backend: "sglang" # sglang | transformers
+    quantization: "fp8" # none | fp8 | int8 | int4
+    sglang_url: "http://127.0.0.1:30000"
+    model_path: "./models/MOSS-TTSD-v1.0"
+    max_speakers_per_task: 5
+    # 16GB 显存下收紧单次对白字数，给 KV Cache 留足安全缓冲
+    max_chars_per_task: 450
+    mem_fraction_static: 0.78
+
+audio:
+  sample_rate: 24000
+  channels: 1
+  target_lufs: -16.0
+  pause_ms:
+    same_type: 200
+    narration_dialogue_switch: 350
+    scene_break: 800
+  fade_ms: 15
+  output_format: "mp3" # mp3 | m4b
+  bitrate: "128k"

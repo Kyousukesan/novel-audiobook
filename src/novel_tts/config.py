@@ -22,6 +22,7 @@ class MossTTSConfig(BaseModel):
 class MossTTSDConfig(BaseModel):
     model_version: str = "MOSS-TTSD-v1.0-8B"
     backend: str = "sglang"
+    quantization: str = "none"  # none | fp8 | int8 | int4
     sglang_url: str = "http://127.0.0.1:30000"
     model_path: str = "./models/MOSS-TTSD-Fused"
     max_speakers_per_task: int = 5

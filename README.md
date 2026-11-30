@@ -1,9 +1,10 @@
 # 中文小说 AI 配音系统（MOSS-TTS + MOSS-TTSD 双引擎）
 
-将中文小说自动转化为多人角色有声书（独立旁白 + 多人对白），采用**本机组织代码与解析测试 + 远端 RTX 4090 运行 GPU 推理**的协同架构。
+将中文小说自动转化为多人角色有声书（独立旁白 + 多人对白），采用**Mac 本机组织代码与解析测试 + Windows（RTX 4080 16GB / i5-13600K / 32GB RAM）运行 GPU 推理**的协同架构。
 
-- 原始部署方案：[docs/小说AI配音系统_MOSS双引擎部署方案.md](docs/小说AI配音系统_MOSS双引擎部署方案.md)
-- 方案评估与落地建议：[docs/architecture_review.md](docs/architecture_review.md)
+- **Windows + RTX 4080 部署指南（当前主运行环境）**：[docs/deploy_win_4080.md](docs/deploy_win_4080.md)
+- **方案评估与落地建议**：[docs/architecture_review.md](docs/architecture_review.md)
+- **原始双引擎设计方案**：[docs/小说AI配音系统_MOSS双引擎部署方案.md](docs/小说AI配音系统_MOSS双引擎部署方案.md)
 
 ## 项目结构
 
@@ -38,17 +39,21 @@ pytest
 novel-tts --help
 ```
 
-## 远端 RTX 4090 部署（Ubuntu + CUDA）
+## Windows + RTX 4080 (16GB) 部署（推荐 WSL2）
+
+详细步骤（含 32GB 内存 `.wslconfig` 调优、16GB 显存 FP8/INT8/INT4 量化配置与纯 Windows 备选路径）请直接查看 [docs/deploy_win_4080.md](docs/deploy_win_4080.md)：
 
 ```bash
-# 1. 拉取私有仓库
-git clone <你的私有仓库地址> novel-tts && cd novel-tts
+# 在 WSL2 (Ubuntu 24.04) 的 Linux 文件系统内拉取仓库
+git clone https://github.com/Kyousukesan/novel-audiobook.git
+cd novel-audiobook
 
-# 2. 安装含 GPU 依赖的运行环境并下载模型权重（按脚本提示核对官方最新分支）
-bash scripts/setup_remote_4090.sh
+# 使用 Python 3.12 创建虚拟环境并安装 GPU 依赖
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[gpu,dev]" bitsandbytes
 
-# 3. 阶段一：实测 4090 显存峰值、RTF 与模型切换耗时
-python scripts/benchmark_4090.py --help
+# 使用 4080 专用配置
+novel-tts smoke-run --config-path configs/gpu_4080.yaml
 ```
 
 ## 日常开发与同步流

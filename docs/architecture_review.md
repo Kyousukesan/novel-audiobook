@@ -18,8 +18,16 @@
 | **长篇角色漂移** | 逐章调用 LLM 时若不传递已知角色表，易将同一人物的别名拆成多个 `speaker_id` | 维护全书共享的 `CharacterRegistry`，每章解析自动注入已知角色与别名，并支持人工 YAML 覆写 |
 | **跨机开发协同** | 本机 Mac 无 CUDA，无法安装 SGLang / 运行真实 GPU 模型 | `pyproject.toml` 拆分核心依赖与 `[gpu]` 可选依赖；内置 `MockTTSEngine` 支持在本机端到端跑通解析→调度→拼接流水线；大文件严格 `.gitignore` |
 
-## 3. 推荐的本机 + 远端 4090 协作流
+## 3. 目标运行环境决策：Windows + RTX 4080 (16GB) + i5-13600K + 32GB RAM
+
+经评估，最终放弃在已承载其他常驻服务的 4090 机器上共享运行，改为在独立的 **Windows + RTX 4080 (16GB) + i5-13600K + 32GB RAM** 主机上部署：
+
+- **运行环境**：优先在 **WSL2 (Ubuntu 24.04)** 中部署推理环境（原生支持 SGLang / FlashAttention / Triton），并在 Windows 宿主机 `.wslconfig` 中配置 `memory=24GB`、`swap=16GB`，避免 32GB 内存加载 8B 权重时触发 OOM。
+- **量化策略**：MOSS-TTS 1.7B 旁白保持原生 BF16（~4–6GB）；MOSS-TTSD 8B 对白采用 **FP8（首选，Ada 硬件加速）→ INT8 → INT4/NF4** 阶梯量化，并将单次对白切块上限收紧至 450 字（见 [configs/gpu_4080.yaml](../configs/gpu_4080.yaml)）。
+- **完整部署文档**：[docs/deploy_win_4080.md](./deploy_win_4080.md)。
+
+## 4. 推荐的本机 + Windows 4080 协作流
 
 1. **本机（Mac）**：编写代码、维护配置与角色档案模板、运行单元测试与 `MockTTSEngine` 端到端冒烟测试、提交并推送到私有 Git 仓库。
-2. **远端（Ubuntu + RTX 4090）**：`git pull` 拉取最新代码 -> 运行 `scripts/setup_remote_4090.sh` 准备模型与环境 -> 执行 `benchmark_4090.py` 验证显存与 RTF -> 启动真实 GPU 流水线生产有声书。
-3. **大文件同步**：模型权重直接在远端用 `hf download` 下载；小说源文件与参考音频通过 `rsync`（见 `scripts/sync_to_remote.sh`）同步，不进入 Git 仓库。
+2. **Windows 4080（WSL2）**：`git pull` 拉取最新代码 -> 使用 `configs/gpu_4080.yaml` 运行阶段一显存与量化基准测试 -> 启动真实 GPU 流水线生产有声书。
+3. **大文件同步**：模型权重直接在 4080 机器下载；小说源文件与参考音频不进入 Git 仓库。
