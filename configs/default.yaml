@@ -26,6 +26,7 @@ engines:
   moss_ttsd:
     model_version: "MOSS-TTSD-v1.0"
     backend: "transformers" # transformers | sglang
+    quantization: "int8" # none | int8 | int4
     sglang_url: "http://127.0.0.1:30000"
     model_path: "./models/MOSS-TTSD-v1.0"
     max_speakers_per_task: 5

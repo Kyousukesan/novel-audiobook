@@ -47,7 +47,7 @@ class MossTTSDEngine(BaseTTSEngine):
 
         try:
             import torch
-            from transformers import AutoModel, AutoProcessor
+            from transformers import AutoModel, AutoProcessor, BitsAndBytesConfig
         except ImportError as exc:
             raise RuntimeError(
                 "当前环境未安装 GPU 依赖（torch / transformers），请先执行 `pip install -e '.[gpu,dev]'`。"
@@ -69,12 +69,27 @@ class MossTTSDEngine(BaseTTSEngine):
         if hasattr(self._processor, "audio_tokenizer") and self._processor.audio_tokenizer is not None:
             self._processor.audio_tokenizer = self._processor.audio_tokenizer.to(self._device)
 
-        self._model = AutoModel.from_pretrained(
-            self.cfg.model_path,
-            trust_remote_code=True,
-            attn_implementation=attn_impl,
-            torch_dtype=dtype,
-        ).to(self._device)
+        model_kwargs: dict = {
+            "trust_remote_code": True,
+            "attn_implementation": attn_impl,
+        }
+        quant = (self.cfg.quantization or "none").lower()
+        if self._device == "cuda" and quant == "int8":
+            model_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+            model_kwargs["device_map"] = "auto"
+        elif self._device == "cuda" and quant == "int4":
+            model_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=torch.bfloat16,
+                bnb_4bit_quant_type="nf4",
+            )
+            model_kwargs["device_map"] = "auto"
+        else:
+            model_kwargs["torch_dtype"] = dtype
+
+        self._model = AutoModel.from_pretrained(self.cfg.model_path, **model_kwargs)
+        if "device_map" not in model_kwargs:
+            self._model = self._model.to(self._device)
         self._model.eval()
         self._ready = True
 
