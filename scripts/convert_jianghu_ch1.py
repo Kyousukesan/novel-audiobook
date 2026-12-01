@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
+import argparse
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -125,10 +128,23 @@ CH1_SCRIPT: list[tuple[str, str, str]] = [
 ]
 
 
-def prepare_reference_voices(tts_engine: MossTTSEngine, voice_dir: Path) -> tuple[Path, str, Path, str, Path]:
+def _resolve_narrator_voice(narrator_voice: Path | None) -> Path:
+    if narrator_voice is not None:
+        return narrator_voice
+    for candidate in (Path("data/voices/kamiya_narrator.wav"), Path("data/voices/N001_narrator.wav")):
+        if candidate.exists():
+            return candidate
+    return Path("third_party/MOSS-TTS/assets/audio/reference_zh.wav")
+
+
+def prepare_reference_voices(
+    tts_engine: MossTTSEngine,
+    voice_dir: Path,
+    narrator_voice: Path | None = None,
+) -> tuple[Path, str, Path, str, Path]:
     """用 MOSS-TTS 1.7B 基于官方音色先生成 100% 音字对齐的参考音频，避免 TTSD 克隆吞字。"""
     voice_dir.mkdir(parents=True, exist_ok=True)
-    ref_narrator_src = Path("third_party/MOSS-TTS/assets/audio/reference_zh.wav")
+    ref_narrator_src = _resolve_narrator_voice(narrator_voice)
     ref_male_src = Path("third_party/MOSS-TTS/assets/audio/reference_zh_0.wav")
     ref_female_src = Path("third_party/MOSS-TTS/assets/audio/reference_zh_1.wav")
 
@@ -166,9 +182,29 @@ def prepare_reference_voices(tts_engine: MossTTSEngine, voice_dir: Path) -> tupl
     return male_wav, male_txt, female_wav, female_txt, ref_narrator_src
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="将《第1章 我收服江湖宝贝了》转换为有声书 MP3。")
+    parser.add_argument(
+        "--narration-only",
+        action="store_true",
+        help="仅生成旁白（跳过 MOSS-TTSD 对白），输出旁白版 MP3。",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="忽略已有分段 wav 缓存，强制重新合成。",
+    )
+    parser.add_argument("--narrator-voice", type=Path, default=None, help="自定义旁白参考音频路径")
+    parser.add_argument("--out-dir", type=Path, default=Path("data/outputs/jianghu_ch1"), help="输出目录")
+    parser.add_argument("--reuse-dialogue-from", type=Path, default=None, help="从已有目录复用已生成的对白片段")
+    parser.add_argument("--output-name", type=str, default="", help="输出 MP3 文件名")
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     cfg = load_config("configs/default.yaml")
-    out_dir = Path("data/outputs/jianghu_ch1")
+    out_dir = args.out_dir
     seg_dir = out_dir / "segments"
     seg_dir.mkdir(parents=True, exist_ok=True)
 
@@ -176,15 +212,23 @@ def main() -> None:
     print("==> [1/3] 加载 MOSS-TTS 1.7B：生成专属参考音频 & 全章旁白...")
     t0 = time.perf_counter()
     tts_engine.load()
-    male_wav, male_txt, female_wav, female_txt, ref_narrator = prepare_reference_voices(
-        tts_engine, Path("data/voices/jianghu")
-    )
+    if args.narration_only:
+        ref_narrator = _resolve_narrator_voice(args.narrator_voice)
+        male_wav = female_wav = Path()
+        male_txt = female_txt = ""
+    else:
+        male_wav, male_txt, female_wav, female_txt, ref_narrator = prepare_reference_voices(
+            tts_engine, Path("data/voices/jianghu"), narrator_voice=args.narrator_voice
+        )
 
     # 构建完整 Segment 列表
     ordered_wavs: list[Path] = []
     dialogue_items: list[tuple[int, ScriptSegment, Path]] = []
 
     for idx, (seg_type_str, speaker_id, text) in enumerate(CH1_SCRIPT, start=1):
+        if args.narration_only and seg_type_str != "narration":
+            continue
+
         wav_path = seg_dir / f"{idx:03d}_{speaker_id}.wav"
         ordered_wavs.append(wav_path)
 
@@ -198,10 +242,14 @@ def main() -> None:
                 engine=EngineType.MOSS_TTS,
                 reference_audio=str(ref_narrator),
             )
-            if not wav_path.exists():
+            if args.force or not wav_path.exists():
                 dur = tts_engine.synthesize_segment(seg, wav_path)
                 print(f"    [旁白 {idx:03d}] {len(text)}字 -> {dur}ms")
         else:
+            if not args.force and not wav_path.exists() and args.reuse_dialogue_from:
+                src_dlg = args.reuse_dialogue_from / wav_path.name
+                if src_dlg.exists():
+                    shutil.copy2(src_dlg, wav_path)
             ref_a = str(male_wav if speaker_id == "S001" else female_wav)
             ref_t = male_txt if speaker_id == "S001" else female_txt
             seg = ScriptSegment(
@@ -214,27 +262,33 @@ def main() -> None:
                 reference_audio=ref_a,
                 reference_text=ref_t,
             )
-            dialogue_items.append((idx, seg, wav_path))
+            if args.force or not wav_path.exists():
+                dialogue_items.append((idx, seg, wav_path))
 
     tts_engine.unload()
     print(f"    旁白阶段完成，耗时 {time.perf_counter() - t0:.1f}s")
 
-    # 2. 加载 MOSS-TTSD 8B (int4) 生成全部角色对白
-    print(f"==> [2/3] 加载 MOSS-TTSD v1.0 8B ({cfg.engines.moss_ttsd.quantization})：生成 {len(dialogue_items)} 段角色对白...")
-    t1 = time.perf_counter()
-    ttsd_engine = MossTTSDEngine(cfg.engines.moss_ttsd)
-    ttsd_engine.load()
-    for idx, seg, wav_path in dialogue_items:
-        if not wav_path.exists():
-            batch = DialogueBatch(segments=[seg], speaker_to_slot={seg.speaker_id: "S1"})
-            dur = ttsd_engine.synthesize_dialogue_batch(batch, wav_path)
-            print(f"    [对白 {idx:03d} {seg.speaker_id}] {len(seg.text)}字 -> {dur}ms")
-    ttsd_engine.unload()
-    print(f"    对白阶段完成，耗时 {time.perf_counter() - t1:.1f}s")
+    # 2. 加载 MOSS-TTSD 8B (int4) 生成全部缺失的角色对白
+    if dialogue_items:
+        print(f"==> [2/3] 加载 MOSS-TTSD v1.0 8B ({cfg.engines.moss_ttsd.quantization})：生成 {len(dialogue_items)} 段角色对白...")
+        t1 = time.perf_counter()
+        ttsd_engine = MossTTSDEngine(cfg.engines.moss_ttsd)
+        ttsd_engine.load()
+        for idx, seg, wav_path in dialogue_items:
+            if args.force or not wav_path.exists():
+                batch = DialogueBatch(segments=[seg], speaker_to_slot={seg.speaker_id: "S1"})
+                dur = ttsd_engine.synthesize_dialogue_batch(batch, wav_path)
+                print(f"    [对白 {idx:03d} {seg.speaker_id}] {len(seg.text)}字 -> {dur}ms")
+        ttsd_engine.unload()
+        print(f"    对白阶段完成，耗时 {time.perf_counter() - t1:.1f}s")
+    else:
+        print("==> [2/3] 跳过对白合成（仅旁白模式或已复用缓存）。")
 
     # 3. FFmpeg 响度统一与章节拼接
     print("==> [3/3] FFmpeg 响度统一 (-16 LUFS) 与全章拼接导出...")
-    final_mp3 = out_dir / "ch1_我收服江湖宝贝了.mp3"
+    default_name = "ch1_我收服江湖宝贝了_旁白版.mp3" if args.narration_only else "ch1_我收服江湖宝贝了.mp3"
+    out_name = args.output_name or default_name
+    final_mp3 = out_dir / out_name
     AudioPostProcessor(cfg.audio).concat_to_chapter(ordered_wavs, final_mp3, pause_ms=300)
     print(f"==> 第1章有声书已生成: {final_mp3} ({final_mp3.stat().st_size / 1024:.1f} KB)")
 

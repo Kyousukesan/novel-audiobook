@@ -15,3 +15,19 @@ voices:
       audio_top_p: 0.90
       audio_top_k: 60
       audio_repetition_penalty: 1.0
+
+  - voice_id: horie
+    display_name: 堀江
+    gender: female
+    age_group: youth
+    source_language: ja
+    target_languages: ["zh"]
+    engine: moss_tts
+    reference_audio: data/voices/horie_narrator.wav
+    description: 堀江由衣朗读声线（《扇物语》有声小说 3:40-3:55 切片），温润细腻、故事感强
+    recommended_genres: ["日系轻小说", "细腻叙事", "女主视角旁白"]
+    generation_params:
+      audio_temperature: 0.85
+      audio_top_p: 0.90
+      audio_top_k: 60
+      audio_repetition_penalty: 1.0
