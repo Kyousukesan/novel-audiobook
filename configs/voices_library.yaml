@@ -1,0 +1,17 @@
+# 全局音色库档案：后续各本小说可直接按 voice_id 引用
+voices:
+  - voice_id: kamiya
+    display_name: 神谷
+    gender: male
+    age_group: youth
+    source_language: ja
+    target_languages: ["zh"]
+    engine: moss_tts
+    reference_audio: data/voices/kamiya_narrator.wav
+    description: 清亮青年男声，带日系轻小说叙事与吐槽感，咬字干脆、节奏明快
+    recommended_genres: ["都市轻喜剧", "日系穿越", "轻小说", "第一/第三人称旁白"]
+    generation_params:
+      audio_temperature: 0.85
+      audio_top_p: 0.90
+      audio_top_k: 60
+      audio_repetition_penalty: 1.0

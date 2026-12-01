@@ -3,13 +3,13 @@ book_title: 示例小说
 characters:
   - speaker_id: N001
     name: 旁白
-    aliases: []
+    aliases: ["神谷"]
     role_type: narration
-    description: 沉稳、自然、娓娓道来
+    description: 神谷音色（清亮青年男声，自然叙事、带轻小说质感）
     engine: moss_tts
-    reference_audio: data/voices/N001_narrator.wav
-    reference_text: "夜幕降临，城市的霓虹灯依次亮起，街道逐渐安静下来。"
-    model_version: "MOSS-TTS-Local-1.7B"
+    reference_audio: data/voices/kamiya_narrator.wav
+    reference_text: ""
+    model_version: "MOSS-TTS-Local-Transformer"
 
   - speaker_id: S001
     name: 男主
